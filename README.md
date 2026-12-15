@@ -1,27 +1,27 @@
-# 上海电信 10G-EPON 光猫研究：HG5143F-V2 与 F7015TV3
+# 上海电信 10G-EPON 光猫研究：HG5143F-V2、F7015TV3 与 PT1500-H10
 
-同一条家庭宽带线上，先后折腾过的两台光猫的完整记录 —— 一台是**怎么进得去**，一台是**怎么换得掉**。
+同一条家庭宽带线上，先后折腾过的三台光猫的完整记录 —— 一台是**怎么进得去**，一台是**怎么换得掉**，第三台是**怎么彻底刷成自编译 ImmortalWrt**。
 
-> 仓库名 `SH-SDN` 沿用最初的研究对象（上海电信 SDN 网关）。后来补上了替换猫的换机手册，
-> 现在是一个「同线路、两台设备」的合集。
+> 仓库名 `SH-SDN` 沿用最初的研究对象（上海电信 SDN 网关）。后来陆续补上了替换猫的换机手册
+> 与优华 PT1500-H10（RTL9617C）的开源 U-Boot + 自编译 ImmortalWrt 实战，现在是一个「同线路、三台设备」的合集。
 
 ---
 
-## 1. 两台设备
+## 1. 三台设备
 
-| | 烽火 **HG5143F-V2** | 中兴 **ZXHN F7015TV3** |
-|---|---|---|
-| 角色 | 电信原配「智能随选网关」（SDN 版） | 自购替换，纯桥接 |
-| 固件 | `FHQZ.4.0.0` / HW `V4.0.0` | `V4.3.0P1T1` |
-| 主控 / 系统 | Broadcom **BCM68560** · aarch64 · Linux 4.1.52 | aarch64 · Linux 5.4.196 · BusyBox 1.17.2 |
-| 上网方式 | **IPoE / DHCP**（设备内无 PPPoE 凭据） | Bridge · VLAN 0，由 RouterOS 拨 PPPoE |
-| 22/23 端口 | ❌ 交换芯片层封死，软件无解 | ✅ 可开（webFac 工厂接口） |
-| 本地 root | ✅ 靠 Web 命令注入，非持久 | ✅ 靠 Telnet，`/userconfig` 持久 |
-| 持久化改动 | ❌ `/` 只读 squashfs，重启回滚 | ✅ 可写持久分区，但有恢复出厂风险 |
-| 详细文档 | [hg5143f/](hg5143f/) | [f7015tv3/](f7015tv3/) |
+| | 烽火 **HG5143F-V2** | 中兴 **ZXHN F7015TV3** | 优华 **PT1500-H10（2.5G）** |
+|---|---|---|---|
+| 角色 | 电信原配「智能随选网关」（SDN 版） | 自购替换，原厂固件纯桥接 | 自购替换，开源 U-Boot + 自编译 ImmortalWrt |
+| 固件 | `FHQZ.4.0.0` / HW `V4.0.0` | `V4.3.0P1T1` | **ImmortalWrt SNAPSHOT**（`Linux 6.18.64`）+ U-Boot `2026.07` |
+| 主控 / 系统 | Broadcom **BCM68560** · aarch64 · Linux 4.1.52 | aarch64 · Linux 5.4.196 · BusyBox 1.17.2 | Realtek **RTL9617C**（四核 A55）· 512 MiB RAM · 256 MiB NAND |
+| 上网方式 | **IPoE / DHCP**（设备内无 PPPoE 凭据） | Bridge · VLAN 0，由 RouterOS 拨 PPPoE | 完整开源 Linux/LuCI 栈（2.5G + 10G-EPON + PE 硬件加速） |
+| 22/23 端口 | ❌ 交换芯片层封死，软件无解 | ✅ 可开（webFac 工厂接口） | ✅ 原生 SSH + LuCI + U-Boot Web Failsafe (`192.168.0.1`) |
+| 本地 root | ✅ 靠 Web 命令注入，非持久 | ✅ 靠 Telnet，`/userconfig` 持久 | ✅ 原生 root + `196 MiB` 可用 `/overlay` |
+| 持久化改动 | ❌ `/` 只读 squashfs，重启回滚 | ✅ 可写持久分区，但有恢复出厂风险 | ✅ 彻底脱离运营商软件栈，随时可 sysupgrade / Web 救砖 |
+| 详细文档 | [hg5143f/](hg5143f/) | [f7015tv3/](f7015tv3/) | [pt1500-h10/](pt1500-h10/) |
 
-**为什么会有这两台**：原猫是 SDN 版，配置所有权在云端控制器，本地既关不掉自带 WiFi，
-也换不了软件栈。于是买了 F7015TV3 做纯桥接，把拨号、NAT、WiFi 全部搬到自己的 RouterOS 上。
+**演进路径**：原猫是 SDN 版，配置所有权在云端控制器；于是先用 F7015TV3 做到稳定纯桥接，
+再进一步在 **PT1500-H10（RTL9617C）** 上刷入通用 Web Failsafe U-Boot 并自编译了带全套硬件加速与 PON/FXS 生态的 ImmortalWrt。
 
 ---
 
@@ -68,6 +68,14 @@
 
 → [f7015tv3/README.md](f7015tv3/README.md)
 
+### 路径 C —— 彻底开源（PT1500-H10 · RTL9617C）
+
+在 Realtek RTL9617C 平台上完整脱离运营商固件栈：原厂导出配置开 Telnet → 全量备份 `mtd0~mtd4` →
+离线生成并校验 `factory.bin` → 刷入带 Web Failsafe 的 U-Boot → U-Boot 内导出 256 MiB 整片救砖备份 →
+重置 env / 重建 UBI / 写入 `factory.bin` → 自编译并刷入 ImmortalWrt（含 `pon`/`pe`/`qos-v2`/`iptv-v2`/`fxs`/`status-temp` 全栈硬件支持）。
+
+→ [pt1500-h10/README.md](pt1500-h10/README.md)（含一键编译脚本、U-Boot 刷机脚本及可直接刷入的通用成品）
+
 ---
 
 ## 4. 两台设备教给我们的六件事
@@ -97,7 +105,7 @@
 │   ├── network-dump.md        ← 实机网络 dump（换猫依据）
 │   ├── onu_shell.py           ← 无状态单命令客户端
 │   └── onu_console.py         ← 持久化交互式 shell
-├── f7015tv3/                  ← 新猫：换机手册
+├── f7015tv3/                  ← 替换猫 1：原厂固件纯桥接换机手册
 │   ├── README.md              ← 开 Telnet → 备份 → 改区 → 写 LOID → 屏蔽 ITMS
 │   ├── docs/
 │   │   └── tagparam-map.md    ← TagParam 参数区索引（哪个 ID 是什么，换机改哪些）
@@ -105,6 +113,12 @@
 │       ├── read_optical.py        ← 光功率采样与 dBm 换算
 │       ├── onu_telnet_admin.py    ← Telnet 密码试错 / dump TelnetCfg / 改密码
 │       └── verify_backup.py       ← 分区镜像离线校验（尺寸 + SHA256 + CRC）
+├── pt1500-h10/                ← 替换猫 2：RTL9617C 刷通用 U-Boot + 自编译 ImmortalWrt
+│   ├── README.md              ← 完整刷机、编译踩坑与实机验收手册
+│   ├── build/                 ← 最小 .config、完整 config.buildinfo 与一键编译脚本
+│   ├── tools/
+│   │   └── uboot_flash.py     ← U-Boot Web Failsafe 自动化工具
+│   └── artifacts/             ← 不含任何设备隐私的通用 U-Boot 与 ImmortalWrt 成品
 └── docs/
     └── anonymization.md       ← 脱敏说明：哪些值被隐去、为什么
 ```
@@ -138,7 +152,10 @@
 - [douniwan5788/zte_modem_tools](https://github.com/douniwan5788/zte_modem_tools) —— 中兴开 Telnet、权限门控
 - [edisionnano/F8648P](https://github.com/edisionnano/F8648P) —— 中兴 `flag_type` 与命令白名单机制剖析
 - [dreamzone-cc/zudz](https://github.com/dreamzone-cc/zudz) —— 中兴改区 / 解密 / GPON 身份工具集
+- [crysister/rtl9617c-immortalwrt](https://github.com/crysister/rtl9617c-immortalwrt) —— RTL9617C ImmortalWrt 主源码仓库
+- [crysister/rtl9617c-uboot](https://github.com/crysister/rtl9617c-uboot) —— RTL9617C 通用 Web Failsafe U-Boot 与迁移工具
+- [crysister/rtl9617c-factory](https://github.com/crysister/rtl9617c-factory) —— RTL9617C `factory.bin` 离线提取与打包工具
 
 ---
 
-*整理时间：2026-11-22*
+*整理时间：2026-12-15*

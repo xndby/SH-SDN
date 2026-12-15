@@ -1,0 +1,2 @@
+fd55f0d5287bcbec2bda3cfacf62b006eb0a140450b81d76b534294d3f7e0d50 *youhua-pt1500-h10-ct-2p5g.boot.bin
+02af624f6812a38bb9b91cf3a20b400d8c2ff9035c1ebc9a79c0c4712dc28253 *youhua-pt1500-h10-ct-2p5g.manifest.json
