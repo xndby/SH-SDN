@@ -1,0 +1,20 @@
+{
+  "luci-app-h10-mode": {
+    "description": "Switch PT1500-H10 between Bridge ONU and Backup All-in-One Router modes",
+    "read": {
+      "ubus": {
+        "luci.h10-mode": [
+          "status"
+        ]
+      }
+    },
+    "write": {
+      "ubus": {
+        "luci.h10-mode": [
+          "switch",
+          "save_pppoe"
+        ]
+      }
+    }
+  }
+}

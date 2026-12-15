@@ -1,0 +1,39 @@
+config interface 'loopback'
+	option device 'lo'
+	option proto 'static'
+	list ipaddr '127.0.0.1/8'
+
+config globals 'globals'
+	option ula_prefix 'fd00:0:0:1::/48'
+
+# 应急主路由：lan1~lan4 全并入 br-lan
+# 如果你原内网使用「主路由 (.1) + 旁路由网关/DNS (.20)」双层拓扑，
+# 可同时接管 .1 与 .20，实现终端不刷新 DHCP、不断网无感接管（按需调整为你自己的内网网段）
+config device
+	option name 'br-lan'
+	option type 'bridge'
+	list ports 'lan1'
+	list ports 'lan2'
+	list ports 'lan3'
+	list ports 'lan4'
+
+config interface 'lan'
+	option device 'br-lan'
+	option proto 'static'
+	list ipaddr '192.168.100.1/24'
+	list ipaddr '192.168.100.20/24'
+	option ip6assign '60'
+
+config interface 'wan'
+	option device 'pon0'
+	option proto 'pppoe'
+	option username ''
+	option password ''
+	option ipv6 'auto'
+	option keepalive '5 5'
+
+config interface 'wan6'
+	option device '@wan'
+	option proto 'dhcpv6'
+	option reqaddress 'try'
+	option reqprefix 'auto'

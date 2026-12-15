@@ -1,0 +1,80 @@
+'use strict';
+import { readfile, popen } from 'fs';
+import { cursor } from 'uci';
+
+function run_cmd(cmd) {
+	let p = popen(cmd, 'r');
+	if (!p) return '';
+	let out = p.read('all') || '';
+	p.close();
+	return trim(out);
+}
+
+function get_carrier(dev) {
+	let v = readfile('/sys/class/net/' + dev + '/carrier');
+	return v != null && trim(v) == '1';
+}
+
+function get_ips(dev) {
+	let out = run_cmd("ip -4 -o addr show dev " + dev + " 2>/dev/null | awk '{print $4}'");
+	return out ? split(out, '\n') : [];
+}
+
+return {
+	'luci.h10-mode': {
+		status: {
+			call: function() {
+				let mode = run_cmd('/root/switch-mode.sh status');
+				let r_uci = cursor('/etc/h10-modes/router');
+				let pppoe_user = r_uci.get('network', 'wan', 'username') || '';
+				let pppoe_has_pass = (r_uci.get('network', 'wan', 'password') || '') != '';
+				let pppoe_ips = get_ips('pppoe-wan');
+				return {
+					mode: mode || 'default',
+					lan1_up: get_carrier('lan1'),
+					pon0_up: get_carrier('pon0'),
+					br_lan_ips: get_ips('br-lan'),
+					br_wan_ips: get_ips('br-wan'),
+					pppoe_up: length(pppoe_ips) > 0,
+					pppoe_ips: pppoe_ips,
+					pppoe_user: pppoe_user,
+					pppoe_has_pass: pppoe_has_pass
+				};
+			}
+		},
+		switch: {
+			args: { mode: 'string' },
+			call: function(req) {
+				let target = req.args.mode;
+				if (target != 'bridge' && target != 'router')
+					return { ok: false, error: 'invalid mode' };
+				/* 延迟 1 秒在后台执行，确保当前 HTTP 响应先返回浏览器 */
+				system('(sleep 1; /root/switch-mode.sh ' + target + ') >/tmp/h10-switch.log 2>&1 &');
+				return {
+					ok: true,
+					target: target,
+					next_url: target == 'router' ? 'http://192.168.100.1/' : 'http://192.168.1.1/'
+				};
+			}
+		},
+		save_pppoe: {
+			args: { username: 'string', password: 'string' },
+			call: function(req) {
+				let u = req.args.username || '';
+				let p = req.args.password || '';
+				let r_uci = cursor('/etc/h10-modes/router');
+				r_uci.set('network', 'wan', 'username', u);
+				r_uci.set('network', 'wan', 'password', p);
+				r_uci.commit('network');
+				let cur = cursor();
+				if (cur.get('network', 'wan', 'proto') == 'pppoe') {
+					cur.set('network', 'wan', 'username', u);
+					cur.set('network', 'wan', 'password', p);
+					cur.commit('network');
+					system('ifup wan >/dev/null 2>&1 &');
+				}
+				return { ok: true, username: u };
+			}
+		}
+	}
+};

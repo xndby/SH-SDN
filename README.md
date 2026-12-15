@@ -68,13 +68,17 @@
 
 → [f7015tv3/README.md](f7015tv3/README.md)
 
-### 路径 C —— 彻底开源（PT1500-H10 · RTL9617C）
+### 路径 C —— 彻底开源 + 双模式一键切换（PT1500-H10 · RTL9617C）
 
 在 Realtek RTL9617C 平台上完整脱离运营商固件栈：原厂导出配置开 Telnet → 全量备份 `mtd0~mtd4` →
 离线生成并校验 `factory.bin` → 刷入带 Web Failsafe 的 U-Boot → U-Boot 内导出 256 MiB 整片救砖备份 →
-重置 env / 重建 UBI / 写入 `factory.bin` → 自编译并刷入 ImmortalWrt（含 `pon`/`pe`/`qos-v2`/`iptv-v2`/`fxs`/`status-temp` 全栈硬件支持）。
+重置 env / 重建 UBI / 写入 `factory.bin` → 自编译全中文 ImmortalWrt（含 `pon`/`pe`/`qos-v2`/`iptv-v2`/`fxs`/`status-temp` 全栈硬件支持）。
 
-→ [pt1500-h10/README.md](pt1500-h10/README.md)（含一键编译脚本、U-Boot 刷机脚本及可直接刷入的通用成品）
+**核心创新点**：设计了零侵入官方插件的 **LuCI 图形化「日常 2.5G 纯桥接 ↔ 应急 All-in-One 主路由」一键双模式切换**（`ONU → 模式切换`）：
+- 平时纯桥接直连主路由（配合单线 SNAT 从内网直达光猫 LuCI）；
+- 当后端软路由/宿主机宕机维护时，一键切入应急主路由（自动拨 PPPoE、双 IP 无感接管原主路由与旁路由网关/DNS、启用移植自 RouterOS 的 `nftables` 防火墙，且自动保护 PPPoE 凭据不丢失）。
+
+→ [pt1500-h10/README.md](pt1500-h10/README.md)（含一键编译脚本、双模式 LuCI 套件、U-Boot 刷机脚本及可直接刷入的通用成品）
 
 ---
 
@@ -113,12 +117,13 @@
 │       ├── read_optical.py        ← 光功率采样与 dBm 换算
 │       ├── onu_telnet_admin.py    ← Telnet 密码试错 / dump TelnetCfg / 改密码
 │       └── verify_backup.py       ← 分区镜像离线校验（尺寸 + SHA256 + CRC）
-├── pt1500-h10/                ← 替换猫 2：RTL9617C 刷通用 U-Boot + 自编译 ImmortalWrt
-│   ├── README.md              ← 完整刷机、编译踩坑与实机验收手册
+├── pt1500-h10/                ← 替换猫 2：RTL9617C 刷通用 U-Boot + 自编译 ImmortalWrt + 双模式一键切换
+│   ├── README.md              ← 完整刷机、双模式架构、编译踩坑与上纤实测验收手册
+│   ├── dual-mode/             ← 核心创新：日常桥接 <-> 应急主路由 LuCI 一键切换套件（含 ROS 防火墙移植）
 │   ├── build/                 ← 最小 .config、完整 config.buildinfo 与一键编译脚本
 │   ├── tools/
 │   │   └── uboot_flash.py     ← U-Boot Web Failsafe 自动化工具
-│   └── artifacts/             ← 不含任何设备隐私的通用 U-Boot 与 ImmortalWrt 成品
+│   └── artifacts/             ← 不含任何设备隐私的通用 U-Boot 与全中文 ImmortalWrt 成品
 └── docs/
     └── anonymization.md       ← 脱敏说明：哪些值被隐去、为什么
 ```

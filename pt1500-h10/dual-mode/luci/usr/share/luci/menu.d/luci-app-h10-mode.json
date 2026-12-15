@@ -1,0 +1,15 @@
+{
+  "admin/onu/mode": {
+    "title": "模式切换",
+    "order": 35,
+    "action": {
+      "type": "view",
+      "path": "h10/mode"
+    },
+    "depends": {
+      "acl": [
+        "luci-app-h10-mode"
+      ]
+    }
+  }
+}

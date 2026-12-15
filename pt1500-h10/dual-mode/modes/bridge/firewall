@@ -1,0 +1,21 @@
+config defaults
+	option syn_flood '1'
+	option input 'DROP'
+	option output 'ACCEPT'
+	option forward 'DROP'
+	option flow_offloading '1'
+	option flow_offloading_hw '1'
+
+config zone
+	option name 'lan'
+	list network 'lan'
+	list network 'wan_mgmt'
+	option input 'ACCEPT'
+	option output 'ACCEPT'
+	option forward 'ACCEPT'
+
+config include 'rtl9617c_qos_v2'
+	option type 'script'
+	option path '/usr/libexec/rtl9617c-qos-v2-fw4-include'
+	option fw4_compatible '1'
+	option enabled '1'

@@ -1,0 +1,33 @@
+config interface 'loopback'
+	option device 'lo'
+	option proto 'static'
+	list ipaddr '127.0.0.1/8'
+
+config globals 'globals'
+	option ula_prefix 'fd00:0:0:1::/48'
+
+# 日常纯桥接：pon0 <-> lan1 (2.5G) 透明直通给主路由拨号
+# 同时在 br-wan 挂 192.168.1.1/24，配合主路由单线 SNAT 即可从内网访问光猫 LuCI
+config device
+	option name 'br-wan'
+	option type 'bridge'
+	list ports 'pon0'
+	list ports 'lan1'
+
+config interface 'wan_mgmt'
+	option device 'br-wan'
+	option proto 'static'
+	list ipaddr '192.168.1.1/24'
+
+# 备用本地管理口：千兆口 lan2~lan4 留作本地直连管理 (192.168.2.1/24)
+config device
+	option name 'br-lan'
+	option type 'bridge'
+	list ports 'lan2'
+	list ports 'lan3'
+	list ports 'lan4'
+
+config interface 'lan'
+	option device 'br-lan'
+	option proto 'static'
+	list ipaddr '192.168.2.1/24'

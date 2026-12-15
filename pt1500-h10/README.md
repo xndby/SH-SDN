@@ -1,10 +1,11 @@
 # 优华 Youhua PT1500-H10（RTL9617C · 2.5G）刷机与自编译 ImmortalWrt 实战手册
 
 > 场景：上海电信 10G-EPON 线路，将 **优华 PT1500-H10（2.5G 版，Realtek RTL9617C 四核 Cortex-A55）**
-> 从原厂电信定制系统完整迁移至 **通用 Web Failsafe U-Boot + 自编译 ImmortalWrt（Linux 6.18.64）**，
-> 保留完整硬件生态（2.5G PHY、10G-EPON、双核 Taroko PE 硬件加速、QoS-v2、IPTV-v2、FXS 电话口、温度监控）。
+> 从原厂电信定制系统完整迁移至 **通用 Web Failsafe U-Boot + 自编译全中文 ImmortalWrt（Linux 6.18.64）**，
+> 并在此基础上实现了本项目的核心创新：**「日常 2.5G 纯桥接光猫 ↔ 应急 All-in-One 主路由」LuCI 一键双模式切换**
+>（含单线内网访问光猫 LuCI、应急态双 IP 无感接管网关/DNS、RouterOS 同款 `nftables` 防火墙移植与 PPPoE 凭据防丢失）。
 >
-> 文中所有设备级标识（MAC、PON SN、设备 SN、LOID、Telnet/su 密码）均已按
+> 文中所有设备级标识（MAC、PON SN、设备 SN、LOID、宽带账号密码、个人白名单 IP）均已按
 > [../docs/anonymization.md](../docs/anonymization.md) 规范替换为占位符；
 > **本仓库不包含任何个人/设备备份文件**，只收录通用文档、脚本、编译配置与通用制成品。
 
@@ -142,36 +143,75 @@ python tools/uboot_flash.py flash-firmware \
 
 ---
 
-## 5. 实机验收结果
+## 5. 核心创新：光猫 + 备用 All-in-One 双模式一键切换（LuCI 图形化）
 
-刷入本仓库 `artifacts/firmware/immortalwrt-rtl9617c-generic-youhua_pt1500_h10_2p5g-squashfs-sysupgrade.itb` 后，实机 SSH + Web 验收结果：
+很多家庭 Homelab（如 PVE 跑软路由 RouterOS + 旁路由网关/DNS）都面临一个痛点：**宿主机宕机或停机维护时，全家瞬间断网**。
+依托 PT1500-H10 刷入开源 ImmortalWrt 后的完整 Linux 能力，本仓库设计并实机验证了一套 **零侵入官方插件的「双模式一键切换」架构**（完整源码与一键安装脚本见 [`dual-mode/`](dual-mode/)）：
 
-- **系统与内核**：`ImmortalWrt SNAPSHOT r0-db5d067` / `Linux 6.18.64 #0 SMP aarch64`
-- **机型识别**：`Youhua PT1500-H10 2.5G`（`youhua,pt1500-h10-2p5g`）
-- **存储空间**：UBI 三卷布局完整 —— `factory`（124 KiB）、`fit`（12.8 MiB）、`rootfs_data`（219.5 MiB，`/overlay` 可用 **196.1 MiB**）
-- **Factory 身份继承**：`/sys/bus/platform/devices/4f5500000.pon/factory_*` 无损读取 `vendor_id=YHTC`、`equipment_id=PT1500-H10`、`hw=PT1500R_V01`、`sw=V4.0.0`、`onu_mac` 与 `serial_number`
-- **网口与 2.5G PHY**：`lan1`（`RTL8221B HiSGMII 2.5Gbps PHY`）、`lan2~lan4`（`Realtek RTL9617C Quad GPHY`）、`pon0`/`pon-oam0` 全部正常，MAC 按 `BASE_MAC` 连续递增
-- **硬件加速与外设**：
-  - `rtl9617c_pe`：双 Taroko MIPS32 PE 就绪（PE 799 MHz / AXI 399 MHz）
-  - `rtl9617c_dpi`：L7 DPI / QUIC SNI / POL2 审计引擎加载正常
-  - `rtl9617c_fxs`：Le9641 SLIC 就绪（`/dev/fxs0` + ALSA `hw:0,0`）
-  - BOSA `A2H` 校准加载正常，`epon-d10g` SerDes 与 MAC/PCS/FEC 就绪，`pon-oamd` 与 `pon-leds.uc` 正常运行
-  - LuCI ubus 服务全部注册：`luci.rtl9617c-{pon,pe,qos-v2,iptv-v2,fxs,system}`
-  - SoC 温度读取正常（空载约 `52.5°C`）
+### 5.1 两种模式对比
 
-> 首次登录：`http://192.168.1.1/` 或 `ssh root@192.168.1.1`（默认空密码，**务必第一时间设置 root 密码**）。
-> 如接入上海电信 10G-EPON：在 LuCI → RTL9617C PON 页面确认模式为 `epon-d10g` 并填入线路 LOID，纯桥接 VLAN 0 即可交由主路由拨号。
+| 维度 | 日常态：纯桥接光猫 (`bridge`) | 应急态：备用 All-in-One 主路由 (`router`) |
+| :--- | :--- | :--- |
+| **网口与转发** | `br-wan` 透明桥接 `pon0 ↔ lan1 (2.5G)`（VLAN 0 不打标签，硬件卸载直通给主路由拨 PPPoE）；`lan2~4` 留作本地备用管理 (`192.168.2.1`) | `pon0` 启用 PPPoE 拨号 + IPv6 PD；`lan1~4` 全并入 `br-lan` 接管家庭内网 |
+| **内网访问与无缝接管** | **单线访问 LuCI**：`br-wan` 上挂 `192.168.1.1/24`（关 DHCP），后端主路由只需 2 条命令即可单线访问光猫管理页 | **双 IP 无感接管**：`br-lan` 可同时绑定原主路由 IP（如 `.1`）与原旁路由网关/DNS IP（如 `.20`），家庭终端在 DHCP 租约到期前无需重连即可无缝恢复上网 |
+| **防火墙** | 仅保护自身，不介入 `pon0↔lan1` 二层桥接流 | 自动启用移植自 RouterOS 的 **`fw4 / nftables` 防火墙**（白名单豁免、Raw 链前置丢弃、IPv4/IPv6 四级暴力破解黑名单 `3m→180d`、TCP/UDP 近似 PSD 端口扫描检测、IPv6 `bad_ipv6` 与 RFC4890 `hop-limit=1`） |
+| **凭据与升级持久化** | 切回桥接自动保存 PPPoE 凭据到模板，不丢失 | 所有脚本、模板与 LuCI 文件均写入 `/etc/sysupgrade.conf`，升级固件不丢失 |
+
+### 5.2 LuCI 图形化入口（`admin/onu/mode`）与一键部署
+
+无需修改任何官方 `luci-app-rtl9617c-pon` 源码，通过独立挂载 `menu.d` + `acl.d` + `rpcd/ucode` + `view/h10/mode.js`，直接在 LuCI 左侧 **`ONU → 模式切换`**（`http://192.168.1.1/cgi-bin/luci/admin/onu/mode`）新增全中文管理页：
+
+- 实时展示当前模式、`pon0` / `lan1 (2.5G)` 物理链路状态与各接口 IP；
+- 提供 **「切换到日常纯桥接模式 (Bridge)」** 与 **「切换到应急主路由模式 (Router)」** 两个按钮（带二次确认弹窗，后端延迟 1s 异步执行，避免改 IP 瞬间前端超时报错，并直接给出切换后的管理 URL）；
+- 内置 **应急主路由 PPPoE 凭据预存表单**（平时即可填好存进模板，紧急切换直接拨号）。
+
+一键部署到光猫：
+```bash
+scp -r pt1500-h10/dual-mode root@192.168.1.1:/tmp/
+ssh root@192.168.1.1 "sh /tmp/dual-mode/install.sh"
+```
+
+### 5.3 单线纯桥接下内网访问光猫 LuCI（以 RouterOS 为例）
+
+当光猫仅用一根 2.5G 网线（`lan1`）连接主路由 `WAN` 口（PPPoE 跑在同一物理口上）时，在主路由侧添加 2 条命令即可从局域网任意设备直接访问 `http://192.168.1.1/` 看光功率与切换模式：
+
+```routeros
+/ip address add address=192.168.1.2/24 interface=WAN comment="Access H10 ONU"
+/ip firewall nat add action=masquerade chain=srcnat out-interface=WAN dst-address=192.168.1.1 comment="NAT to H10 ONU"
+```
+
+> 安全建议：日常纯桥接时可将 Dropbear SSH 监听接口限定在 `wan_mgmt` 并设置强密码，这样既能单线 `ssh root@192.168.1.1`，切到应急路由态时也不会向 `pppoe-wan` 监听 22 端口。
 
 ---
 
-## 6. 本目录文件索引
+## 6. 实机验收结果
+
+刷入本仓库 `artifacts/firmware/immortalwrt-rtl9617c-generic-youhua_pt1500_h10_2p5g-squashfs-sysupgrade.itb` 并部署 `dual-mode/` 接通上海电信 10G-EPON 光纤后，实机验收结果：
+
+- **系统与内核**：`ImmortalWrt SNAPSHOT r0-db5d067` / `Linux 6.18.64 #0 SMP aarch64`（内置全套 9 个简体中文语言包）
+- **机型识别**：`Youhua PT1500-H10 2.5G`（`youhua,pt1500-h10-2p5g`）
+- **存储空间**：UBI 三卷布局完整 —— `factory`（124 KiB）、`fit`（12.8 MiB）、`rootfs_data`（219.5 MiB，`/overlay` 可用 **196.1 MiB**）
+- **Factory 身份继承**：`/sys/bus/platform/devices/4f5500000.pon/factory_*` 无损读取 `vendor_id=YHTC`、`equipment_id=PT1500-H10`、`hw=PT1500R_V01`、`sw=V4.0.0`、`onu_mac` 与 `serial_number`
+- **10G-EPON 上纤实测**：`epon-d10g` 一次注册（`pcs10g_sync=1`、`rx_los=0`、`nacks=0`）、CTC OAM LOID 认证 `accepted`、**Rx −21.43 dBm / Tx +3.89 dBm**、光模块 `29.9°C`
+- **2.5G 透明桥接实测**：`lan1` 与后端 i226-V 协商 **`2500F`**（2.5Gbps 全双工，`hw-tc-offload: true`，0 错包），单线内网访问 `http://192.168.1.1/` 延迟 2 ms，ROS 拨号一次成功
+- **硬件加速与外设**：`rtl9617c_pe`（双 Taroko PE 799 MHz）、`rtl9617c_dpi`、`rtl9617c_fxs`（Le9641 SLIC）、SoC 温度约 `49.5°C`、`fw4 check` 180d 超时与 `nftables` 规则校验一次通过
+
+---
+
+## 7. 本目录文件索引
 
 ```
 pt1500-h10/
-├── README.md                                                     ← 本手册
+├── README.md                                                     ← 本手册（含双模式架构、刷机与编译踩坑）
+├── dual-mode/                                                    ← 核心创新：日常桥接 <-> 应急主路由双模式切换套件
+│   ├── install.sh                                                ← 一键部署脚本（自动写 sysupgrade.conf 持久化）
+│   ├── switch-mode.sh                                            ← CLI 原子切换与 PPPoE 凭据保护脚本
+│   ├── modes/{bridge,router}/{network,dhcp,firewall}             ← 脱敏后的两套完整 UCI 模板
+│   ├── nftables/90-ros-firewall.nft                              ← 移植自 RouterOS 的 fw4/nftables 防火墙规则
+│   └── luci/                                                     ← 零侵入 LuCI admin/onu/mode 图形开关（rpcd/menu/acl/view）
 ├── build/
 │   ├── build-immortalwrt.sh                                      ← 一键编译脚本（含 lld/llvm 与 rustup 依赖）
-│   ├── pt1500-h10.config                                         ← 最小 defconfig 种子配置
+│   ├── pt1500-h10.config                                         ← 最小 defconfig 种子配置（含 CONFIG_LUCI_LANG_zh_Hans）
 │   └── config.buildinfo                                          ← 实机固件完整 diffconfig
 ├── tools/
 │   └── uboot_flash.py                                            ← U-Boot Web Failsafe 自动化工具（备份/UBI/Factory/刷机）
@@ -189,7 +229,7 @@ pt1500-h10/
 
 ---
 
-## 7. 参考资料
+## 8. 参考资料
 
 - [crysister/rtl9617c-immortalwrt](https://github.com/crysister/rtl9617c-immortalwrt) —— RTL9617C ImmortalWrt 主源码仓库
 - [crysister/rtl9617c-packages](https://github.com/crysister/rtl9617c-packages) —— RTL9617C PON / PE 硬件加速 / QoS-v2 / IPTV-v2 / FXS 插件包
