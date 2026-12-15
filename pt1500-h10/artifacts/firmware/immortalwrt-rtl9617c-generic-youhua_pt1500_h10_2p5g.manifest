@@ -85,6 +85,15 @@ luci-app-rtl9617c-pon - 0.11.0-r33
 luci-app-rtl9617c-qos-v2 - 2.0.0-r21
 luci-app-rtl9617c-status-temp - 1.0.0-r1
 luci-base - 26.328.10257~6839c87
+luci-i18n-base-zh-cn - 26.328.10257~6839c87
+luci-i18n-firewall-zh-cn - 26.328.10257~6839c87
+luci-i18n-package-manager-zh-cn - 26.328.10257~6839c87
+luci-i18n-rtl9617c-fxs-zh-cn - 26.343.50954~98e8507
+luci-i18n-rtl9617c-iptv-v2-zh-cn - 2.2.0-r4
+luci-i18n-rtl9617c-pe-zh-cn - 26.342.34857~2f0cd69
+luci-i18n-rtl9617c-pon-zh-cn - 26.348.21078~0275287
+luci-i18n-rtl9617c-qos-v2-zh-cn - 2.0.0-r21
+luci-i18n-rtl9617c-status-temp-zh-cn - 26.347.61034~7561dee
 luci-lib-uqr - 26.328.10257~6839c87
 luci-light - 26.328.10257~6839c87
 luci-mod-admin-full - 26.328.10257~6839c87
