@@ -1,6 +1,6 @@
-# 优华 Youhua PT1500-H10（RTL9617C · 2.5G）刷机与自编译 ImmortalWrt 实战手册
+# 友华 Youhua PT1500-H10（RTL9617C · 2.5G）刷机与自编译 ImmortalWrt 实战手册
 
-> 场景：上海电信 10G-EPON 线路，将 **优华 PT1500-H10（2.5G 版，Realtek RTL9617C 四核 Cortex-A55）**
+> 场景：上海电信 10G-EPON 线路，将 **友华 PT1500-H10（2.5G 版，Realtek RTL9617C 四核 Cortex-A55）**
 > 从原厂电信定制系统完整迁移至 **通用 Web Failsafe U-Boot + 自编译全中文 ImmortalWrt（Linux 6.18.64）**，
 > 并在此基础上实现了本项目的核心创新：**「日常 2.5G 纯桥接光猫 ↔ 应急 All-in-One 主路由」LuCI 一键双模式切换**
 >（含单线内网访问光猫 LuCI、应急态双 IP 无感接管网关/DNS、RouterOS 同款 `nftables` 防火墙移植与 PPPoE 凭据防丢失）。
@@ -239,4 +239,4 @@ pt1500-h10/
 
 ---
 
-*整理时间：2026-12-15*
+*整理时间：2026-12-16*

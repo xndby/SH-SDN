@@ -3,7 +3,7 @@
 > 场景：上海电信 10G-EPON 线路，用 ZTE ZXHN F7015TV3 替换原烽火 HG5143F-V2，
 > 光猫纯桥接，PPPoE 由 RouterOS 拨号。
 >
-> 所有命令均为**实机验证**（固件 `V4.3.0P1T1`，BusyBox 1.17.2，aarch64 / Linux 5.4.196）。
+> 所有命令均为**实机验证**（固件 `V4.3.0P1T1`，主控为中兴自研 **ZX279133** 双核 1.0GHz，BusyBox 1.17.2，aarch64 / Linux 5.4.196）。
 >
 > 文中 LOID、Telnet 密码、SN、MAC 均为占位符，脱敏规则见 [../docs/anonymization.md](../docs/anonymization.md)。
 > 被替换的原猫（SDN 网关）那一侧的研究见 [../hg5143f/](../hg5143f/)。
@@ -14,6 +14,7 @@
 
 | 项 | 值 |
 |---|---|
+| 主控 | 中兴自研 **ZX279133**（双核 1.0GHz，aarch64） |
 | 区域码 | **205**（上海），`upgradetest sdefconf 205`；原厂为 **206**（重庆） |
 | LOID | `XXXXXXXXXX`（10 位数字），写 `setmac 1 2180 XXXXXXXXXX` |
 | 超密 | `telecomadmin` / `nE7jA%5m`（改区域码不影响它） |

@@ -3,17 +3,17 @@
 同一条家庭宽带线上，先后折腾过的三台光猫的完整记录 —— 一台是**怎么进得去**，一台是**怎么换得掉**，第三台是**怎么彻底刷成自编译 ImmortalWrt**。
 
 > 仓库名 `SH-SDN` 沿用最初的研究对象（上海电信 SDN 网关）。后来陆续补上了替换猫的换机手册
-> 与优华 PT1500-H10（RTL9617C）的开源 U-Boot + 自编译 ImmortalWrt 实战，现在是一个「同线路、三台设备」的合集。
+> 与友华 PT1500-H10（RTL9617C）的开源 U-Boot + 自编译 ImmortalWrt 实战，现在是一个「同线路、三台设备」的合集。
 
 ---
 
 ## 1. 三台设备
 
-| | 烽火 **HG5143F-V2** | 中兴 **ZXHN F7015TV3** | 优华 **PT1500-H10（2.5G）** |
+| | 烽火 **HG5143F-V2** | 中兴 **ZXHN F7015TV3** | 友华 **PT1500-H10（2.5G）** |
 |---|---|---|---|
 | 角色 | 电信原配「智能随选网关」（SDN 版） | 自购替换，原厂固件纯桥接 | 自购替换，开源 U-Boot + 自编译 ImmortalWrt |
 | 固件 | `FHQZ.4.0.0` / HW `V4.0.0` | `V4.3.0P1T1` | **ImmortalWrt SNAPSHOT**（`Linux 6.18.64`）+ U-Boot `2026.07` |
-| 主控 / 系统 | Broadcom **BCM68560** · aarch64 · Linux 4.1.52 | aarch64 · Linux 5.4.196 · BusyBox 1.17.2 | Realtek **RTL9617C**（四核 A55）· 512 MiB RAM · 256 MiB NAND |
+| 主控 / 系统 | Broadcom **BCM68560** · aarch64 · Linux 4.1.52 | 中兴自研 **ZX279133**（双核 1.0GHz）· aarch64 · Linux 5.4.196 · BusyBox 1.17.2 | Realtek **RTL9617C**（四核 A55）· 512 MiB RAM · 256 MiB NAND |
 | 上网方式 | **IPoE / DHCP**（设备内无 PPPoE 凭据） | Bridge · VLAN 0，由 RouterOS 拨 PPPoE | 完整开源 Linux/LuCI 栈（2.5G + 10G-EPON + PE 硬件加速） |
 | 22/23 端口 | ❌ 交换芯片层封死，软件无解 | ✅ 可开（webFac 工厂接口） | ✅ 原生 SSH + LuCI + U-Boot Web Failsafe (`192.168.0.1`) |
 | 本地 root | ✅ 靠 Web 命令注入，非持久 | ✅ 靠 Telnet，`/userconfig` 持久 | ✅ 原生 root + `196 MiB` 可用 `/overlay` |
@@ -163,4 +163,4 @@
 
 ---
 
-*整理时间：2026-12-15*
+*整理时间：2026-12-16*
